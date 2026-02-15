@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulasi RL - Tiga Tampungan Air</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 10px;
+            color: #4fc3f7;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #90a4ae;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            gap: 20px;
+        }
+
+        .simulation-area {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .reservoirs-container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+            gap: 30px;
+            margin-bottom: 20px;
+            min-height: 350px;
+        }
+
+        .reservoir-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .reservoir-label {
+            font-weight: bold;
+            margin-bottom: 10px;
+            font-size: 18px;
+        }
+
+        .reservoir {
+            width: 100px;
+            height: 200px;
+            border: 3px solid #4fc3f7;
+            border-radius: 0 0 10px 10px;
+            position: relative;
+            background: rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        .reservoir.upstream {
+            border-color: #ff9800;
+        }
+
+        .water {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, #4fc3f7 0%, #0288d1 100%);
+            transition: height 0.5s ease;
+        }
+
+        .reservoir.upstream .water {
+            background: linear-gradient(180deg, #ffb74d 0%, #f57c00 100%);
+        }
+
+        .safe-line {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #ff5252;
+            z-index: 10;
+        }
+
+        .safe-line::after {
+            content: 'SAFE';
+            position: absolute;
+            right: -40px;
+            top: -8px;
+            font-size: 10px;
+            color: #ff5252;
+        }
+
+        .volume-display {
+            margin-top: 10px;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        .overflow-indicator {
+            color: #ff5252;
+            font-size: 12px;
+            height: 20px;
+        }
+
+        /* Flow arrows */
+        .flow-diagram {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 20px 0;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+
+        .flow-box {
+            padding: 10px 15px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .inflow-box {
+            background: #4caf50;
+        }
+
+        .release-box {
+            background: #ff9800;
+        }
+
+        .split-box {
+            background: #9c27b0;
+        }
+
+        .arrow {
+            font-size: 24px;
+            margin: 0 10px;
+            color: #4fc3f7;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #4fc3f7;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 10px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #b0bec5;
+            font-size: 14px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        input[type="range"] {
+            flex: 1;
+            height: 8px;
+            border-radius: 4px;
+            background: #37474f;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4fc3f7;
+            cursor: pointer;
+        }
+
+        .slider-value {
+            min-width: 30px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .constraint-warning {
+            color: #ff5252;
+            font-size: 12px;
+            margin-top: 5px;
+            min-height: 18px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+        }
+
+        .btn-step {
+            background: linear-gradient(135deg, #4fc3f7, #0288d1);
+            color: #fff;
+        }
+
+        .btn-step:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(79, 195, 247, 0.4);
+        }
+
+        .btn-reset {
+            background: #37474f;
+            color: #fff;
+        }
+
+        .btn-reset:hover {
+            background: #455a64;
+        }
+
+        .btn-auto {
+            background: linear-gradient(135deg, #66bb6a, #43a047);
+            color: #fff;
+        }
+
+        .btn-auto.running {
+            background: linear-gradient(135deg, #ef5350, #e53935);
+        }
+
+        /* Stats */
+        .stats-panel {
+            margin-top: 20px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 14px;
+        }
+
+        .stat-label {
+            color: #90a4ae;
+        }
+
+        .stat-value {
+            font-weight: bold;
+        }
+
+        .stat-value.positive {
+            color: #66bb6a;
+        }
+
+        .stat-value.negative {
+            color: #ef5350;
+        }
+
+        /* Parameters */
+        .params-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .param-box {
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .param-title {
+            font-size: 12px;
+            color: #90a4ae;
+            margin-bottom: 5px;
+        }
+
+        .param-value {
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        /* History log */
+        .history-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .history-log {
+            max-height: 150px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 12px;
+            background: rgba(0,0,0,0.3);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .log-entry {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+
+        /* Equations panel */
+        .equations-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 15px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .equation {
+            font-family: 'Courier New', monospace;
+            background: rgba(0,0,0,0.3);
+            padding: 8px 12px;
+            border-radius: 5px;
+            margin-bottom: 8px;
+            font-size: 13px;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🌊 Simulasi RL: Sistem Tiga Tampungan Air</h1>
+        <p class="subtitle">Reinforcement Learning untuk Pengelolaan Sumber Daya Air</p>
+
+        <div class="main-grid">
+            <div class="simulation-area">
+                <!-- Reservoirs visualization -->
+                <div class="reservoirs-container">
+                    <div class="reservoir-group">
+                        <div class="reservoir-label" style="color: #ff9800;">Tampungan A (Hulu)</div>
+                        <div class="reservoir upstream" id="reservoir-a">
+                            <div class="water" id="water-a"></div>
+                            <div class="safe-line" id="safe-line-a"></div>
+                        </div>
+                        <div class="volume-display" id="vol-a">0</div>
+                        <div class="overflow-indicator" id="overflow-a"></div>
+                    </div>
+
+                    <div class="reservoir-group">
+                        <div class="reservoir-label" style="color: #4fc3f7;">Tampungan B (Hilir)</div>
+                        <div class="reservoir" id="reservoir-b">
+                            <div class="water" id="water-b"></div>
+                            <div class="safe-line" id="safe-line-b"></div>
+                        </div>
+                        <div class="volume-display" id="vol-b">0</div>
+                        <div class="overflow-indicator" id="overflow-b"></div>
+                    </div>
+
+                    <div class="reservoir-group">
+                        <div class="reservoir-label" style="color: #4fc3f7;">Tampungan C (Hilir)</div>
+                        <div class="reservoir" id="reservoir-c">
+                            <div class="water" id="water-c"></div>
+                            <div class="safe-line" id="safe-line-c"></div>
+                        </div>
+                        <div class="volume-display" id="vol-c">0</div>
+                        <div class="overflow-indicator" id="overflow-c"></div>
+                    </div>
+                </div>
+
+                <!-- Flow diagram -->
+                <div class="flow-diagram">
+                    <div class="flow-box inflow-box">
+                        Inflow I<sub>t</sub> = <span id="inflow-display">1</span>
+                    </div>
+                    <div class="arrow">→</div>
+                    <div class="flow-box release-box">
+                        Release X<sub>t</sub> = <span id="release-display">0</span>
+                    </div>
+                    <div class="arrow">→</div>
+                    <div class="flow-box split-box">
+                        Split: B=<span id="to-b-display">0</span>, C=<span id="to-c-display">0</span>
+                    </div>
+                </div>
+
+                <!-- Equations -->
+                <div class="equations-panel">
+                    <div class="panel-title">📐 Dinamika Sistem</div>
+                    <div class="equation">V<sub>t+1</sub><sup>A</sup> = V<sub>t</sub><sup>A</sup> + I<sub>t</sub> - X<sub>t</sub></div>
+                    <div class="equation">V<sub>t+1</sub><sup>B</sup> = V<sub>t</sub><sup>B</sup> + Y<sub>t</sub> - min(V<sub>t</sub><sup>B</sup>, O<sub>max</sub><sup>B</sup>)</div>
+                    <div class="equation">V<sub>t+1</sub><sup>C</sup> = V<sub>t</sub><sup>C</sup> + (X<sub>t</sub>-Y<sub>t</sub>) - min(V<sub>t</sub><sup>C</sup>, O<sub>max</sub><sup>C</sup>)</div>
+                    <div class="equation">R<sub>t</sub> = -(overflow<sub>A</sub> + overflow<sub>B</sub> + overflow<sub>C</sub>)</div>
+                </div>
+
+                <!-- History log -->
+                <div class="history-panel">
+                    <div class="panel-title">📜 Log Transisi</div>
+                    <div class="history-log" id="history-log">
+                        <div class="log-entry" style="color: #90a4ae;">Simulasi siap dimulai...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-panel">
+                <div class="panel-title">🎮 Kontrol Aksi</div>
+
+                <div class="control-group">
+                    <label class="control-label">X<sub>t</sub> (Release dari A)</label>
+                    <div class="slider-container">
+                        <input type="range" id="slider-x" min="0" max="4" value="0">
+                        <span class="slider-value" id="value-x">0</span>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <label class="control-label">Y<sub>t</sub> (Aliran ke B)</label>
+                    <div class="slider-container">
+                        <input type="range" id="slider-y" min="0" max="4" value="0">
+                        <span class="slider-value" id="value-y">0</span>
+                    </div>
+                    <div class="constraint-warning" id="constraint-warning"></div>
+                </div>
+
+                <button class="btn btn-step" id="btn-step">▶ STEP (Langkah Maju)</button>
+                <button class="btn btn-auto" id="btn-auto">🔄 Auto Run</button>
+                <button class="btn btn-reset" id="btn-reset">🔁 Reset</button>
+
+                <!-- Stats -->
+                <div class="stats-panel">
+                    <div class="panel-title">📊 Statistik</div>
+                    <div class="stat-row">
+                        <span class="stat-label">Waktu (t)</span>
+                        <span class="stat-value" id="stat-time">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Reward Terakhir</span>
+                        <span class="stat-value" id="stat-reward">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Total Reward</span>
+                        <span class="stat-value" id="stat-total-reward">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Total Overflow</span>
+                        <span class="stat-value negative" id="stat-total-overflow">0</span>
+                    </div>
+                </div>
+
+                <!-- Parameters -->
+                <div class="stats-panel">
+                    <div class="panel-title">⚙️ Parameter</div>
+
+                    <div class="control-group">
+                        <label class="control-label">Inflow I<sub>t</sub></label>
+                        <div class="slider-container">
+                            <input type="range" id="param-inflow" min="0" max="3" value="1">
+                            <span class="slider-value" id="value-inflow">1</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label class="control-label">O<sub>max</sub><sup>B</sup> (Outflow max B)</label>
+                        <div class="slider-container">
+                            <input type="range" id="param-omax-b" min="0" max="3" value="1">
+                            <span class="slider-value" id="value-omax-b">1</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label class="control-label">O<sub>max</sub><sup>C</sup> (Outflow max C)</label>
+                        <div class="slider-container">
+                            <input type="range" id="param-omax-c" min="0" max="3" value="1">
+                            <span class="slider-value" id="value-omax-c">1</span>
+                        </div>
+                    </div>
+
+                    <div class="control-group">
+                        <label class="control-label">V<sup>safe</sup> (Batas Aman)</label>
+                        <div class="slider-container">
+                            <input type="range" id="param-vsafe" min="2" max="4" value="3">
+                            <span class="slider-value" id="value-vsafe">3</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== SIMULATION STATE ====================
+        const state = {
+            vA: 2,
+            vB: 1,
+            vC: 1,
+            t: 0,
+            totalReward: 0,
+            totalOverflow: 0
+        };
+
+        // Parameters
+        const params = {
+            inflow: 1,
+            omaxB: 1,
+            omaxC: 1,
+            vSafe: 3,
+            maxVolume: 4
+        };
+
+        let autoRunning = false;
+        let autoInterval = null;
+
+        // ==================== DOM ELEMENTS ====================
+        const sliderX = document.getElementById('slider-x');
+        const sliderY = document.getElementById('slider-y');
+        const valueX = document.getElementById('value-x');
+        const valueY = document.getElementById('value-y');
+        const constraintWarning = document.getElementById('constraint-warning');
+
+        const waterA = document.getElementById('water-a');
+        const waterB = document.getElementById('water-b');
+        const waterC = document.getElementById('water-c');
+
+        const safeLineA = document.getElementById('safe-line-a');
+        const safeLineB = document.getElementById('safe-line-b');
+        const safeLineC = document.getElementById('safe-line-c');
+
+        const volA = document.getElementById('vol-a');
+        const volB = document.getElementById('vol-b');
+        const volC = document.getElementById('vol-c');
+
+        const overflowA = document.getElementById('overflow-a');
+        const overflowB = document.getElementById('overflow-b');
+        const overflowC = document.getElementById('overflow-c');
+
+        const inflowDisplay = document.getElementById('inflow-display');
+        const releaseDisplay = document.getElementById('release-display');
+        const toBDisplay = document.getElementById('to-b-display');
+        const toCDisplay = document.getElementById('to-c-display');
+
+        const statTime = document.getElementById('stat-time');
+        const statReward = document.getElementById('stat-reward');
+        const statTotalReward = document.getElementById('stat-total-reward');
+        const statTotalOverflow = document.getElementById('stat-total-overflow');
+
+        const historyLog = document.getElementById('history-log');
+
+        const btnStep = document.getElementById('btn-step');
+        const btnAuto = document.getElementById('btn-auto');
+        const btnReset = document.getElementById('btn-reset');
+
+        // Parameter controls
+        const paramInflow = document.getElementById('param-inflow');
+        const paramOmaxB = document.getElementById('param-omax-b');
+        const paramOmaxC = document.getElementById('param-omax-c');
+        const paramVsafe = document.getElementById('param-vsafe');
+
+        // ==================== CORE FUNCTIONS ====================
+
+        function updateVisualization() {
+            const maxVol = params.maxVolume;
+            const reservoirHeight = 200;
+
+            // Update water levels
+            waterA.style.height = `${(state.vA / maxVol) * 100}%`;
+            waterB.style.height = `${(state.vB / maxVol) * 100}%`;
+            waterC.style.height = `${(state.vC / maxVol) * 100}%`;
+
+            // Update safe lines
+            const safePercent = ((maxVol - params.vSafe) / maxVol) * reservoirHeight;
+            safeLineA.style.top = `${safePercent}px`;
+            safeLineB.style.top = `${safePercent}px`;
+            safeLineC.style.top = `${safePercent}px`;
+
+            // Update volume displays
+            volA.textContent = state.vA.toFixed(1);
+            volB.textContent = state.vB.toFixed(1);
+            volC.textContent = state.vC.toFixed(1);
+
+            // Update overflow indicators
+            const ovA = Math.max(0, state.vA - params.vSafe);
+            const ovB = Math.max(0, state.vB - params.vSafe);
+            const ovC = Math.max(0, state.vC - params.vSafe);
+
+            overflowA.textContent = ovA > 0 ? `⚠️ Overflow: ${ovA.toFixed(1)}` : '';
+            overflowB.textContent = ovB > 0 ? `⚠️ Overflow: ${ovB.toFixed(1)}` : '';
+            overflowC.textContent = ovC > 0 ? `⚠️ Overflow: ${ovC.toFixed(1)}` : '';
+
+            // Update stats
+            statTime.textContent = state.t;
+            statTotalReward.textContent = state.totalReward.toFixed(1);
+            statTotalReward.className = `stat-value ${state.totalReward >= 0 ? 'positive' : 'negative'}`;
+            statTotalOverflow.textContent = state.totalOverflow.toFixed(1);
+
+            // Update flow displays
+            inflowDisplay.textContent = params.inflow;
+        }
+
+        function updateSliderConstraints() {
+            const X = parseInt(sliderX.value);
+            const Y = parseInt(sliderY.value);
+            const maxX = Math.min(params.maxVolume, state.vA + params.inflow);
+
+            sliderX.max = params.maxVolume;
+            sliderY.max = params.maxVolume;
+
+            valueX.textContent = X;
+            valueY.textContent = Y;
+
+            // Check constraints
+            let warning = '';
+            if (X > state.vA + params.inflow) {
+                warning = `⚠️ X > V_A + I (${state.vA} + ${params.inflow} = ${state.vA + params.inflow})`;
+            } else if (Y > X) {
+                warning = `⚠️ Y > X (harus Y ≤ X)`;
+            }
+            constraintWarning.textContent = warning;
+
+            // Update flow display
+            releaseDisplay.textContent = X;
+            toBDisplay.textContent = Math.min(Y, X);
+            toCDisplay.textContent = Math.max(0, X - Y);
+        }
+
+        function step() {
+            let X = parseInt(sliderX.value);
+            let Y = parseInt(sliderY.value);
+
+            // Apply constraints
+            X = Math.min(X, state.vA + params.inflow);
+            Y = Math.min(Y, X);
+
+            // Store old state
+            const oldState = { vA: state.vA, vB: state.vB, vC: state.vC };
+
+            // Calculate outflows from B and C
+            const outB = Math.min(state.vB, params.omaxB);
+            const outC = Math.min(state.vC, params.omaxC);
+
+            // State transitions
+            const newVA = Math.max(0, Math.min(params.maxVolume, state.vA + params.inflow - X));
+            const newVB = Math.max(0, Math.min(params.maxVolume, state.vB + Y - outB));
+            const newVC = Math.max(0, Math.min(params.maxVolume, state.vC + (X - Y) - outC));
+
+            // Calculate overflow BEFORE clamping to max
+            const rawVA = state.vA + params.inflow - X;
+            const rawVB = state.vB + Y - outB;
+            const rawVC = state.vC + (X - Y) - outC;
+
+            const ovA = Math.max(0, rawVA - params.vSafe);
+            const ovB = Math.max(0, rawVB - params.vSafe);
+            const ovC = Math.max(0, rawVC - params.vSafe);
+
+            const totalOv = ovA + ovB + ovC;
+            const reward = -totalOv;
+
+            // Update state
+            state.vA = newVA;
+            state.vB = newVB;
+            state.vC = newVC;
+            state.t += 1;
+            state.totalReward += reward;
+            state.totalOverflow += totalOv;
+
+            // Update reward display
+            statReward.textContent = reward.toFixed(1);
+            statReward.className = `stat-value ${reward >= 0 ? 'positive' : 'negative'}`;
+
+            // Add to log
+            addLogEntry(oldState, X, Y, { vA: newVA, vB: newVB, vC: newVC }, reward, ovA, ovB, ovC);
+
+            // Update visualization
+            updateVisualization();
+            updateSliderConstraints();
+        }
+
+        function addLogEntry(oldState, X, Y, newState, reward, ovA, ovB, ovC) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+
+            let ovText = '';
+            if (ovA + ovB + ovC > 0) {
+                ovText = ` | <span style="color:#ff5252">OV: A=${ovA.toFixed(1)}, B=${ovB.toFixed(1)}, C=${ovC.toFixed(1)}</span>`;
+            }
+
+            entry.innerHTML = `
+                <strong>t=${state.t}:</strong>
+                (${oldState.vA.toFixed(1)}, ${oldState.vB.toFixed(1)}, ${oldState.vC.toFixed(1)})
+                → X=${X}, Y=${Y} →
+                (${newState.vA.toFixed(1)}, ${newState.vB.toFixed(1)}, ${newState.vC.toFixed(1)})
+                | R=<span style="color:${reward >= 0 ? '#66bb6a' : '#ff5252'}">${reward.toFixed(1)}</span>
+                ${ovText}
+            `;
+
+            historyLog.insertBefore(entry, historyLog.firstChild);
+
+            // Keep only last 50 entries
+            while (historyLog.children.length > 50) {
+                historyLog.removeChild(historyLog.lastChild);
+            }
+        }
+
+        function reset() {
+            state.vA = 2;
+            state.vB = 1;
+            state.vC = 1;
+            state.t = 0;
+            state.totalReward = 0;
+            state.totalOverflow = 0;
+
+            sliderX.value = 0;
+            sliderY.value = 0;
+
+            statReward.textContent = '0';
+            statReward.className = 'stat-value';
+
+            historyLog.innerHTML = '<div class="log-entry" style="color: #90a4ae;">Simulasi direset...</div>';
+
+            if (autoRunning) {
+                toggleAutoRun();
+            }
+
+            updateVisualization();
+            updateSliderConstraints();
+        }
+
+        function toggleAutoRun() {
+            autoRunning = !autoRunning;
+
+            if (autoRunning) {
+                btnAuto.textContent = '⏹ Stop Auto';
+                btnAuto.classList.add('running');
+                autoInterval = setInterval(() => {
+                    // Simple greedy policy: try to release to balance reservoirs
+                    const totalIn = params.inflow;
+                    const optX = Math.min(totalIn + 1, state.vA + params.inflow, params.maxVolume);
+                    const optY = Math.floor(optX / 2);
+
+                    sliderX.value = optX;
+                    sliderY.value = optY;
+                    updateSliderConstraints();
+                    step();
+                }, 1000);
+            } else {
+                btnAuto.textContent = '🔄 Auto Run';
+                btnAuto.classList.remove('running');
+                clearInterval(autoInterval);
+            }
+        }
+
+        function updateParams() {
+            params.inflow = parseInt(paramInflow.value);
+            params.omaxB = parseInt(paramOmaxB.value);
+            params.omaxC = parseInt(paramOmaxC.value);
+            params.vSafe = parseInt(paramVsafe.value);
+
+            document.getElementById('value-inflow').textContent = params.inflow;
+            document.getElementById('value-omax-b').textContent = params.omaxB;
+            document.getElementById('value-omax-c').textContent = params.omaxC;
+            document.getElementById('value-vsafe').textContent = params.vSafe;
+
+            updateVisualization();
+            updateSliderConstraints();
+        }
+
+        // ==================== EVENT LISTENERS ====================
+
+        sliderX.addEventListener('input', updateSliderConstraints);
+        sliderY.addEventListener('input', updateSliderConstraints);
+
+        btnStep.addEventListener('click', step);
+        btnReset.addEventListener('click', reset);
+        btnAuto.addEventListener('click', toggleAutoRun);
+
+        paramInflow.addEventListener('input', updateParams);
+        paramOmaxB.addEventListener('input', updateParams);
+        paramOmaxC.addEventListener('input', updateParams);
+        paramVsafe.addEventListener('input', updateParams);
+
+        // Keyboard shortcut
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                step();
+            } else if (e.code === 'KeyR') {
+                reset();
+            }
+        });
+
+        // ==================== INITIALIZATION ====================
+
+        updateVisualization();
+        updateSliderConstraints();
+    </script>
+</body>
+</html>

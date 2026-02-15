@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flood Control MDP - Simulasi</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 1000px; margin: 0 auto; }
+        header { text-align: center; color: white; margin-bottom: 20px; }
+        header h1 { font-size: 1.6em; margin-bottom: 5px; }
+        header p { opacity: 0.9; font-size: 0.9em; }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+        }
+        .card h2 {
+            color: #1e3c72;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 8px;
+        }
+        .params-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            font-size: 0.85em;
+        }
+        .param-item {
+            background: #f5f5f5;
+            padding: 8px 12px;
+            border-radius: 6px;
+        }
+        .param-item label { color: #666; font-size: 0.85em; }
+        .param-item .value { font-weight: 600; color: #1e3c72; }
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        .control-group { display: flex; align-items: center; gap: 5px; }
+        .control-group label { font-size: 0.9em; color: #333; }
+        .control-group select, .control-group input {
+            padding: 8px 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9em;
+        }
+        .btn {
+            padding: 10px 20px;
+            font-size: 0.95em;
+            font-weight: 600;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: transform 0.2s, opacity 0.2s;
+        }
+        .btn:hover { transform: translateY(-1px); }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+        .btn-primary { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
+        .btn-success { background: linear-gradient(135deg, #2e7d32 0%, #4caf50 100%); }
+        .btn-warning { background: linear-gradient(135deg, #f57c00 0%, #ff9800 100%); }
+        .btn-danger { background: linear-gradient(135deg, #c62828 0%, #e53935 100%); }
+
+        .simulation-display {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 700px) {
+            .simulation-display { grid-template-columns: 1fr; }
+        }
+
+        .reservoirs {
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            padding: 20px;
+            background: #f0f4f8;
+            border-radius: 10px;
+            min-height: 200px;
+        }
+        .reservoir { text-align: center; }
+        .reservoir-tank {
+            width: 70px;
+            height: 100px;
+            border: 3px solid #1e3c72;
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            position: relative;
+            background: white;
+            overflow: hidden;
+            margin: 0 auto;
+        }
+        .reservoir-water {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(180deg, #64b5f6 0%, #1976d2 100%);
+            transition: height 0.3s ease;
+        }
+        .reservoir-water.overflow {
+            background: linear-gradient(180deg, #ef5350 0%, #c62828 100%);
+        }
+        .reservoir-label {
+            margin-top: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 0.9em;
+        }
+        .reservoir-value {
+            font-size: 1.2em;
+            color: #1e3c72;
+            font-weight: 700;
+        }
+
+        .stats-panel {
+            background: #f0f4f8;
+            border-radius: 10px;
+            padding: 15px;
+        }
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #ddd;
+        }
+        .stat-row:last-child { border-bottom: none; }
+        .stat-label { color: #666; }
+        .stat-value { font-weight: 600; color: #1e3c72; }
+        .stat-value.negative { color: #c62828; }
+        .stat-value.positive { color: #2e7d32; }
+
+        .action-display {
+            background: #e8f5e9;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 10px;
+            text-align: center;
+        }
+        .action-display .action-title { font-weight: 600; color: #2e7d32; margin-bottom: 5px; }
+        .action-display .action-values {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+        }
+        .action-display .action-item { text-align: center; }
+        .action-display .action-label { font-size: 0.8em; color: #666; }
+        .action-display .action-num { font-size: 1.5em; font-weight: 700; color: #1e3c72; }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85em;
+            margin-top: 10px;
+        }
+        .history-table th, .history-table td {
+            padding: 8px 6px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+        .history-table th {
+            background: #1e3c72;
+            color: white;
+            font-weight: 600;
+        }
+        .history-table tr:nth-child(even) { background: #f5f5f5; }
+        .history-table tr:hover { background: #e3f2fd; }
+        .history-table .current-row { background: #c8e6c9 !important; font-weight: 600; }
+
+        .flow-arrows {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin: 10px 0;
+            font-size: 0.85em;
+            color: #1e3c72;
+        }
+        .flow-arrow {
+            background: #e3f2fd;
+            padding: 5px 10px;
+            border-radius: 5px;
+        }
+
+        .log-panel {
+            max-height: 150px;
+            overflow-y: auto;
+            background: #263238;
+            color: #aed581;
+            padding: 10px;
+            border-radius: 6px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.8em;
+        }
+        .log-entry { margin-bottom: 3px; }
+        .log-entry.warning { color: #ffb74d; }
+        .log-entry.error { color: #ef5350; }
+        .log-entry.info { color: #4fc3f7; }
+
+        footer {
+            text-align: center;
+            color: white;
+            opacity: 0.8;
+            margin-top: 15px;
+            font-size: 0.85em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Flood Control MDP - Simulasi Optimal Policy</h1>
+            <p>Markov Decision Process untuk Manajemen Banjir Sungai Ciliwung | Tim mrl26</p>
+        </header>
+
+        <div class="card">
+            <h2>Parameter Sistem (dari Notebook)</h2>
+            <div class="params-grid">
+                <div class="param-item">
+                    <label>V_MAX_A</label>
+                    <div class="value">2</div>
+                </div>
+                <div class="param-item">
+                    <label>V_MAX_B</label>
+                    <div class="value">1</div>
+                </div>
+                <div class="param-item">
+                    <label>V_MAX_C</label>
+                    <div class="value">1</div>
+                </div>
+                <div class="param-item">
+                    <label>Fixed Inflow</label>
+                    <div class="value">2</div>
+                </div>
+                <div class="param-item">
+                    <label>O_MAX_B, O_MAX_C</label>
+                    <div class="value">1, 1</div>
+                </div>
+                <div class="param-item">
+                    <label>ε_X, ε_Y (noise)</label>
+                    <div class="value">0.2, 0.2</div>
+                </div>
+                <div class="param-item">
+                    <label>c, λ, q</label>
+                    <div class="value">1, 10, 2</div>
+                </div>
+                <div class="param-item">
+                    <label>w_A, w_B, w_C</label>
+                    <div class="value">1, 1, 2</div>
+                </div>
+                <div class="param-item">
+                    <label>γ (discount)</label>
+                    <div class="value">0.95</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Kontrol Simulasi</h2>
+            <div class="controls">
+                <div class="control-group">
+                    <label>State Awal:</label>
+                    <label>V_A:</label>
+                    <select id="init-va">
+                        <option value="0">0</option>
+                        <option value="1" selected>1</option>
+                        <option value="2">2</option>
+                    </select>
+                    <label>V_B:</label>
+                    <select id="init-vb">
+                        <option value="0" selected>0</option>
+                        <option value="1">1</option>
+                    </select>
+                    <label>V_C:</label>
+                    <select id="init-vc">
+                        <option value="0" selected>0</option>
+                        <option value="1">1</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>Steps:</label>
+                    <input type="number" id="num-steps" value="10" min="1" max="100" style="width:60px;">
+                </div>
+            </div>
+            <div class="controls">
+                <button class="btn btn-primary" onclick="resetSimulation()">Reset</button>
+                <button class="btn btn-success" onclick="stepSimulation()">Step (1x)</button>
+                <button class="btn btn-warning" onclick="runSimulation()">Run All</button>
+                <button class="btn btn-success" onclick="autoRun()" id="btn-auto">Auto Run</button>
+                <button class="btn btn-danger" onclick="stopAuto()" id="btn-stop" disabled>Stop</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Status Simulasi - Time Step: <span id="current-step">0</span></h2>
+            <div class="simulation-display">
+                <div>
+                    <div class="reservoirs">
+                        <div class="reservoir">
+                            <div class="reservoir-tank">
+                                <div class="reservoir-water" id="water-a"></div>
+                            </div>
+                            <div class="reservoir-label">Reservoir A</div>
+                            <div class="reservoir-value" id="val-a">1</div>
+                        </div>
+                        <div class="reservoir">
+                            <div class="reservoir-tank">
+                                <div class="reservoir-water" id="water-b"></div>
+                            </div>
+                            <div class="reservoir-label">Reservoir B</div>
+                            <div class="reservoir-value" id="val-b">0</div>
+                        </div>
+                        <div class="reservoir">
+                            <div class="reservoir-tank">
+                                <div class="reservoir-water" id="water-c"></div>
+                            </div>
+                            <div class="reservoir-label">Reservoir C</div>
+                            <div class="reservoir-value" id="val-c">0</div>
+                        </div>
+                    </div>
+                    <div class="flow-arrows">
+                        <span>Inflow: <strong id="flow-inflow">2</strong></span>
+                        <span class="flow-arrow">→ A →</span>
+                        <span>X̃=<strong id="flow-x">-</strong></span>
+                        <span class="flow-arrow">→ Split →</span>
+                        <span>Ỹ=<strong id="flow-y">-</strong> ke B</span>
+                        <span>|</span>
+                        <span><strong id="flow-toc">-</strong> ke C</span>
+                    </div>
+                    <div class="action-display">
+                        <div class="action-title">Aksi Optimal (Intended)</div>
+                        <div class="action-values">
+                            <div class="action-item">
+                                <div class="action-label">X* (Release)</div>
+                                <div class="action-num" id="action-x">-</div>
+                            </div>
+                            <div class="action-item">
+                                <div class="action-label">Y* (ke B)</div>
+                                <div class="action-num" id="action-y">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="stats-panel">
+                    <div class="stat-row">
+                        <span class="stat-label">Reward Step Ini:</span>
+                        <span class="stat-value" id="stat-reward">-</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Total Reward:</span>
+                        <span class="stat-value" id="stat-total-reward">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Discounted Return:</span>
+                        <span class="stat-value" id="stat-discounted">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Overflow A:</span>
+                        <span class="stat-value" id="stat-overflow-a">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Overflow B:</span>
+                        <span class="stat-value" id="stat-overflow-b">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Overflow C:</span>
+                        <span class="stat-value" id="stat-overflow-c">0</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Outflow B (O_B):</span>
+                        <span class="stat-value" id="stat-out-b">-</span>
+                    </div>
+                    <div class="stat-row">
+                        <span class="stat-label">Outflow C (O_C):</span>
+                        <span class="stat-value" id="stat-out-c">-</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Log Simulasi</h2>
+            <div class="log-panel" id="log-panel"></div>
+        </div>
+
+        <div class="card">
+            <h2>History</h2>
+            <div style="overflow-x: auto;">
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>t</th>
+                            <th>V_A</th>
+                            <th>V_B</th>
+                            <th>V_C</th>
+                            <th>X*</th>
+                            <th>Y*</th>
+                            <th>X̃</th>
+                            <th>Ỹ</th>
+                            <th>O_B</th>
+                            <th>O_C</th>
+                            <th>Reward</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-tbody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <footer>
+            <p>P1MDP: Flood Management Optimization | Exhaustive Policy Search (531,441 policies)</p>
+        </footer>
+    </div>
+
+    <script>
+        // ============== CONSTANTS FROM NOTEBOOK ==============
+        const V_MAX_A = 2, V_MAX_B = 1, V_MAX_C = 1;
+        const FIXED_INFLOW = 2;  // High inflow - makes overflow possible!
+        const X_MAX = 1, Y_MAX = 1;
+        const O_MAX_B = 1, O_MAX_C = 1;
+        const EPSILON_X = 0.2, EPSILON_Y = 0.2;
+        const c = 1, lambda = 10, q = 2;
+        const w = { A: 1, B: 1, C: 2 };
+        const GAMMA = 0.95;
+
+        // ============== OPTIMAL POLICY FROM NOTEBOOK ==============
+        const optimalPolicy = {
+            "0,0,0": [0, 0], "0,0,1": [0, 0], "0,1,0": [0, 0], "0,1,1": [0, 0],
+            "1,0,0": [1, 1], "1,0,1": [1, 1], "1,1,0": [1, 1], "1,1,1": [0, 0],
+            "2,0,0": [1, 1], "2,0,1": [1, 1], "2,1,0": [1, 1], "2,1,1": [0, 0]
+        };
+
+        // ============== SIMULATION STATE ==============
+        let state = { va: 1, vb: 0, vc: 0 };
+        let step = 0;
+        let totalReward = 0;
+        let discountedReturn = 0;
+        let totalOverflowA = 0, totalOverflowB = 0, totalOverflowC = 0;
+        let history = [];
+        let autoInterval = null;
+
+        // ============== HELPER FUNCTIONS ==============
+        function clip(val, min, max) {
+            return Math.max(min, Math.min(max, val));
+        }
+
+        function sampleNoise(epsilon) {
+            const r = Math.random();
+            if (r < epsilon / 2) return -1;
+            if (r < epsilon) return 1;
+            return 0;
+        }
+
+        function getOptimalAction(va, vb, vc) {
+            const key = `${va},${vb},${vc}`;
+            return optimalPolicy[key] || [0, 0];
+        }
+
+        function computeReward(va_new, vb_new, vc_new, e_a, e_b, e_c) {
+            const x_a = va_new / V_MAX_A;
+            const x_b = vb_new / V_MAX_B;
+            const x_c = vc_new / V_MAX_C;
+
+            const l_a = c * x_a + lambda * Math.pow(e_a, q);
+            const l_b = c * x_b + lambda * Math.pow(e_b, q);
+            const l_c = c * x_c + lambda * Math.pow(e_c, q);
+
+            return -(w.A * l_a + w.B * l_b + w.C * l_c);
+        }
+
+        function log(msg, type = '') {
+            const panel = document.getElementById('log-panel');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry ' + type;
+            entry.textContent = `[t=${step}] ${msg}`;
+            panel.appendChild(entry);
+            panel.scrollTop = panel.scrollHeight;
+        }
+
+        // ============== SIMULATION STEP ==============
+        function simulateStep() {
+            const { va, vb, vc } = state;
+
+            // 1. Get optimal intended action
+            const [X_int, Y_int] = getOptimalAction(va, vb, vc);
+
+            // 2. Apply noise to get realized action
+            const deltaX = sampleNoise(EPSILON_X);
+            const deltaY = sampleNoise(EPSILON_Y);
+
+            const X_tilde = clip(X_int + deltaX, 0, Math.min(va + FIXED_INFLOW, X_MAX));
+            const Y_tilde = clip(Y_int + deltaY, 0, Math.min(X_tilde, Y_MAX));
+
+            // 3. Capacity-limited outflows
+            const O_B = Math.min(vb, O_MAX_B);
+            const O_C = Math.min(vc, O_MAX_C);
+
+            // 4. Raw next storages (before clipping)
+            const va_raw = va + FIXED_INFLOW - X_tilde;
+            const vb_raw = vb + Y_tilde - O_B;
+            const vc_raw = vc + (X_tilde - Y_tilde) - O_C;
+
+            // 5. Overflow amounts
+            const e_a = Math.max(0, va_raw - V_MAX_A);
+            const e_b = Math.max(0, vb_raw - V_MAX_B);
+            const e_c = Math.max(0, vc_raw - V_MAX_C);
+
+            // 6. Clipped next storages
+            const va_new = clip(va_raw, 0, V_MAX_A);
+            const vb_new = clip(vb_raw, 0, V_MAX_B);
+            const vc_new = clip(vc_raw, 0, V_MAX_C);
+
+            // 7. Compute reward
+            const reward = computeReward(va_new, vb_new, vc_new, e_a, e_b, e_c);
+
+            // 8. Update statistics
+            totalReward += reward;
+            discountedReturn += Math.pow(GAMMA, step) * reward;
+            totalOverflowA += e_a;
+            totalOverflowB += e_b;
+            totalOverflowC += e_c;
+
+            // 9. Log
+            log(`State: (${va},${vb},${vc}) → Action: X*=${X_int}, Y*=${Y_int}`, 'info');
+            if (deltaX !== 0 || deltaY !== 0) {
+                log(`Noise applied: ΔX=${deltaX}, ΔY=${deltaY} → Realized: X̃=${X_tilde}, Ỹ=${Y_tilde}`, 'warning');
+            }
+            if (e_a > 0 || e_b > 0 || e_c > 0) {
+                log(`OVERFLOW! e_A=${e_a}, e_B=${e_b}, e_C=${e_c}`, 'error');
+            }
+            log(`Reward: ${reward.toFixed(4)} | Next state: (${va_new},${vb_new},${vc_new})`);
+
+            // 10. Save history
+            history.push({
+                t: step, va, vb, vc,
+                X_int, Y_int, X_tilde, Y_tilde,
+                O_B, O_C, reward
+            });
+
+            // 11. Update state
+            state = { va: va_new, vb: vb_new, vc: vc_new };
+            step++;
+
+            // 12. Update UI
+            updateUI(X_int, Y_int, X_tilde, Y_tilde, O_B, O_C, reward);
+        }
+
+        // ============== UI UPDATE ==============
+        function updateUI(X_int, Y_int, X_tilde, Y_tilde, O_B, O_C, reward) {
+            // Update step counter
+            document.getElementById('current-step').textContent = step;
+
+            // Update reservoir visuals
+            const waterA = document.getElementById('water-a');
+            const waterB = document.getElementById('water-b');
+            const waterC = document.getElementById('water-c');
+
+            waterA.style.height = (state.va / V_MAX_A * 100) + '%';
+            waterB.style.height = (state.vb / V_MAX_B * 100) + '%';
+            waterC.style.height = (state.vc / V_MAX_C * 100) + '%';
+
+            waterA.classList.toggle('overflow', state.va >= V_MAX_A);
+            waterB.classList.toggle('overflow', state.vb >= V_MAX_B);
+            waterC.classList.toggle('overflow', state.vc >= V_MAX_C);
+
+            document.getElementById('val-a').textContent = state.va;
+            document.getElementById('val-b').textContent = state.vb;
+            document.getElementById('val-c').textContent = state.vc;
+
+            // Update flow display
+            document.getElementById('flow-x').textContent = X_tilde;
+            document.getElementById('flow-y').textContent = Y_tilde;
+            document.getElementById('flow-toc').textContent = X_tilde - Y_tilde;
+
+            // Update action display
+            document.getElementById('action-x').textContent = X_int;
+            document.getElementById('action-y').textContent = Y_int;
+
+            // Update stats
+            document.getElementById('stat-reward').textContent = reward.toFixed(4);
+            document.getElementById('stat-reward').className = 'stat-value ' + (reward < -5 ? 'negative' : '');
+            document.getElementById('stat-total-reward').textContent = totalReward.toFixed(4);
+            document.getElementById('stat-discounted').textContent = discountedReturn.toFixed(4);
+            document.getElementById('stat-overflow-a').textContent = totalOverflowA;
+            document.getElementById('stat-overflow-b').textContent = totalOverflowB;
+            document.getElementById('stat-overflow-c').textContent = totalOverflowC;
+            document.getElementById('stat-out-b').textContent = O_B;
+            document.getElementById('stat-out-c').textContent = O_C;
+
+            // Update history table
+            updateHistoryTable();
+        }
+
+        function updateHistoryTable() {
+            const tbody = document.getElementById('history-tbody');
+            tbody.innerHTML = '';
+
+            const recentHistory = history.slice(-15); // Show last 15 rows
+            recentHistory.forEach((h, idx) => {
+                const tr = document.createElement('tr');
+                if (idx === recentHistory.length - 1) tr.className = 'current-row';
+                tr.innerHTML = `
+                    <td>${h.t}</td>
+                    <td>${h.va}</td>
+                    <td>${h.vb}</td>
+                    <td>${h.vc}</td>
+                    <td>${h.X_int}</td>
+                    <td>${h.Y_int}</td>
+                    <td>${h.X_tilde}</td>
+                    <td>${h.Y_tilde}</td>
+                    <td>${h.O_B}</td>
+                    <td>${h.O_C}</td>
+                    <td>${h.reward.toFixed(2)}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // ============== CONTROL FUNCTIONS ==============
+        function resetSimulation() {
+            state = {
+                va: parseInt(document.getElementById('init-va').value),
+                vb: parseInt(document.getElementById('init-vb').value),
+                vc: parseInt(document.getElementById('init-vc').value)
+            };
+            step = 0;
+            totalReward = 0;
+            discountedReturn = 0;
+            totalOverflowA = 0;
+            totalOverflowB = 0;
+            totalOverflowC = 0;
+            history = [];
+
+            document.getElementById('log-panel').innerHTML = '';
+            document.getElementById('history-tbody').innerHTML = '';
+            document.getElementById('current-step').textContent = '0';
+
+            // Reset displays
+            document.getElementById('water-a').style.height = (state.va / V_MAX_A * 100) + '%';
+            document.getElementById('water-b').style.height = (state.vb / V_MAX_B * 100) + '%';
+            document.getElementById('water-c').style.height = (state.vc / V_MAX_C * 100) + '%';
+            document.getElementById('val-a').textContent = state.va;
+            document.getElementById('val-b').textContent = state.vb;
+            document.getElementById('val-c').textContent = state.vc;
+
+            ['flow-x', 'flow-y', 'flow-toc', 'action-x', 'action-y', 'stat-reward', 'stat-out-b', 'stat-out-c'].forEach(id => {
+                document.getElementById(id).textContent = '-';
+            });
+            document.getElementById('stat-total-reward').textContent = '0';
+            document.getElementById('stat-discounted').textContent = '0';
+            document.getElementById('stat-overflow-a').textContent = '0';
+            document.getElementById('stat-overflow-b').textContent = '0';
+            document.getElementById('stat-overflow-c').textContent = '0';
+
+            log('Simulation reset. Initial state: (' + state.va + ',' + state.vb + ',' + state.vc + ')', 'info');
+        }
+
+        function stepSimulation() {
+            simulateStep();
+        }
+
+        function runSimulation() {
+            const numSteps = parseInt(document.getElementById('num-steps').value);
+            for (let i = 0; i < numSteps; i++) {
+                simulateStep();
+            }
+        }
+
+        function autoRun() {
+            document.getElementById('btn-auto').disabled = true;
+            document.getElementById('btn-stop').disabled = false;
+            autoInterval = setInterval(() => {
+                simulateStep();
+            }, 500);
+        }
+
+        function stopAuto() {
+            clearInterval(autoInterval);
+            autoInterval = null;
+            document.getElementById('btn-auto').disabled = false;
+            document.getElementById('btn-stop').disabled = true;
+        }
+
+        // ============== INIT ==============
+        resetSimulation();
+    </script>
+</body>
+</html>
